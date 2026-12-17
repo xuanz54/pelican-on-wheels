@@ -1,0 +1,8 @@
+# OS / editor junk
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.log
+
+# dependencies (build.mjs has none, kept for safety)
+node_modules/
