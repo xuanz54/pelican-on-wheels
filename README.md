@@ -13,11 +13,9 @@
 
 ## 🎮 立即游玩
 
-**在线版（GitHub Pages）**：在仓库 `Settings → Pages` 里把 Source 设为 `main` 分支根目录，然后访问：
+**在线版（GitHub Pages）**：直接打开 👉 **https://xuanz54.github.io/pelican-on-wheels/**
 
-```
-https://xuanz54.github.io/pelican-on-wheels/Pelican-on-Wheels-3D.html
-```
+（仓库 `Settings → Pages` 中 Source 设为 `main` 分支根目录即可；根目录的 `index.html` 与 `Pelican-on-Wheels-3D.html` 内容完全相同，访问 `https://xuanz54.github.io/pelican-on-wheels/Pelican-on-Wheels-3D.html` 也可以。）
 
 **本地玩（推荐）**
 
@@ -97,6 +95,7 @@ https://xuanz54.github.io/pelican-on-wheels/Pelican-on-Wheels-3D.html
 ```
 .
 ├─ Pelican-on-Wheels-3D.html    # 构建产物：单文件成品，直接打开即可游玩
+├─ index.html                   # 与成品完全相同的副本，供 GitHub Pages 根地址直接访问
 ├─ parts/                       # 源码（按文件名顺序拼接）
 │  ├─ 00-head.html              # HTML / CSS / HUD / import map
 │  ├─ 10-core.js                # 渲染器、材质、程序化纹理、工具函数
@@ -125,7 +124,7 @@ https://xuanz54.github.io/pelican-on-wheels/Pelican-on-Wheels-3D.html
 node build.mjs
 ```
 
-无需 `npm install`，Node 18+ 即可，输出会覆盖 `Pelican-on-Wheels-3D.html`。
+无需 `npm install`，Node 18+ 即可。输出会覆盖 `Pelican-on-Wheels-3D.html`，并同步生成一份内容相同的 `index.html`（让 GitHub Pages 根地址 `https://xuanz54.github.io/pelican-on-wheels/` 可以直接打开游戏）。
 
 如果所在网络访问 jsDelivr 较慢，可以把 `parts/00-head.html` 里 import map 的两条地址换成其他镜像（例如 `https://unpkg.com/three@0.160.0/build/three.module.js` 与 `https://unpkg.com/three@0.160.0/examples/jsm/`），然后重新运行 `node build.mjs`。
 
@@ -137,6 +136,12 @@ node build.mjs
 - 全屏（`F`）需要浏览器允许；若被拒绝会提示「全屏不可用」。
 - 移动端支持单指拖动环绕与界面按钮；缩放镜头需要鼠标滚轮或触控板。
 - `玩鹈鹕*.bat` 仅适用于 Windows，其他系统按上方「本地玩」表格操作即可。
+
+---
+
+## 📄 许可
+
+本项目基于 [MIT License](LICENSE) 开源，Copyright © 2026 xuanz54。
 
 ---
 

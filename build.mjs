@@ -12,4 +12,6 @@ for (const f of files) {
 }
 const html = out.join('\n') + '\n';
 writeFileSync(join(root, 'Pelican-on-Wheels-3D.html'), html, 'utf8');
-console.log('Built Pelican-on-Wheels-3D.html', (html.length / 1024).toFixed(1) + ' KB', 'from', files.length, 'parts');
+// identical copy so GitHub Pages serves the game directly at the site root
+writeFileSync(join(root, 'index.html'), html, 'utf8');
+console.log('Built Pelican-on-Wheels-3D.html + index.html', (html.length / 1024).toFixed(1) + ' KB', 'from', files.length, 'parts');
