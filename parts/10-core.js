@@ -307,6 +307,8 @@ function makeDynamicTube(segments,radial,radiusFn,mat){
   const side=V3(),up=V3(),tangent=V3(),p=V3();
   function update(points){
     curve.points=points.map(p=>p.clone());
+    // refresh arc lengths every frame so getPointAt()/radiusFn(t) always match the live curve
+    curve.updateArcLengths();
     for(let i=0;i<=segments;i++){
       const t=i/segments;curve.getPointAt(t,p);curve.getTangentAt(t,tangent).normalize();
       side.crossVectors(tangent,V3(0,0,1));

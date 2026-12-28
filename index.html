@@ -1078,6 +1078,8 @@ function makeDynamicTube(segments,radial,radiusFn,mat){
   const side=V3(),up=V3(),tangent=V3(),p=V3();
   function update(points){
     curve.points=points.map(p=>p.clone());
+    // refresh arc lengths every frame so getPointAt()/radiusFn(t) always match the live curve
+    curve.updateArcLengths();
     for(let i=0;i<=segments;i++){
       const t=i/segments;curve.getPointAt(t,p);curve.getTangentAt(t,tangent).normalize();
       side.crossVectors(tangent,V3(0,0,1));
@@ -2554,24 +2556,34 @@ const helmet=new THREE.Group();helmet.position.set(0,.262,.052);helmet.rotation.
 })();
 
 /* ---------------- red scarf: neckerchief wrap + two Verlet tails ---------------- */
-// The wrap lives in pelican space and is re-fitted to the neck curve every frame, so it
-// always hugs the neck base instead of sinking into the torso; the two tails are Verlet
-// chains that collide with the torso ellipsoid, the neck capsule and the head.
-const SCARF_N=22,SCARF_SEG=.070,SCARF_T=.46,SCARF_NECK_R=t=>lerp(.255,.135,Math.pow(t,.8));
+// The neckerchief wrap is rebuilt around the live neck every frame in pelican space
+// (fitScarfBand): a horizontal loop of cloth that rides high on the nape and drapes low
+// over the throat, with soft folds baked into vertex shading and a wrapped-cloth knot at
+// the back-right. The two tails are Verlet chains that collide with the torso ellipsoid,
+// the neck capsule and the head.
+const SCARF_N=22,SCARF_SEG=.070,SCARF_NECK_R=t=>lerp(.255,.135,Math.pow(t,.8));
+const SCARF_BAND_R=15,SCARF_BAND_C=96,SCARF_BAND_H=.132,SCARF_Y0=2.36,SCARF_TILT=.030,SCARF_DRAPE=.050,SCARF_KNOT_A=1.02;
+const SCARF_LUT_M=48,SCARF_LUT=[];
 const scarfRig=(function(){
-  const g=new THREE.Group();pelican.add(g);
-  // ring sizes are derived from the neck radius at SCARF_T so the cloth hugs the tube
-  const r0=SCARF_NECK_R(SCARF_T);
-  // inner hole radius = neck radius + a hair, so the cloth wraps the neck without cutting into it
-  const ringA=mesh(new THREE.TorusGeometry(r0+.045,.044,14,44),M.scarf,true,true);ringA.scale.set(1,1,.82);g.add(ringA);
-  const ringB=mesh(new THREE.TorusGeometry(r0+.039,.036,10,44),M.scarf,true,true);ringB.position.z=-.030;ringB.rotation.x=.06;ringB.scale.set(1,1,.80);g.add(ringB);
-  const ringC=mesh(new THREE.TorusGeometry(r0+.035,.029,10,44),M.scarf,true,true);ringC.position.z=.029;ringC.rotation.x=-.05;ringC.scale.set(1,1,.78);g.add(ringC);
-  // three-lobe knot at the back-right of the wrap (local +x = right, +y = back along the tube frame)
-  const knot=new THREE.Group();knot.position.set(r0+.022,.148,0);g.add(knot);
-  const k0=mesh(new THREE.SphereGeometry(.066,14,12),M.scarf,true,true);k0.scale.set(1.10,.94,1.02);knot.add(k0);
-  const k1=mesh(new THREE.SphereGeometry(.046,12,10),M.scarf,true,true);k1.position.set(-.040,.030,.020);k1.scale.set(1.0,.74,.86);knot.add(k1);
-  const k2=mesh(new THREE.SphereGeometry(.040,12,10),M.scarf,true,true);k2.position.set(.036,-.028,.024);k2.rotation.z=.55;k2.scale.set(1.18,.60,.92);knot.add(k2);
-  return {g,knot};
+  const rows=SCARF_BAND_R,cols=SCARF_BAND_C+1,idx=[];
+  for(let i=0;i<rows-1;i++)for(let j=0;j<cols-1;j++){const a=i*cols+j,b=a+cols;idx.push(a,b,a+1,b,b+1,a+1);}
+  const bg=new THREE.BufferGeometry();
+  bg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(rows*cols*3),3));
+  bg.setAttribute('color',new THREE.BufferAttribute(new Float32Array(rows*cols*3),3));
+  bg.setIndex(idx);
+  // cloned material so the baked fold shading (vertex colours) is local to the wrap
+  const bandMat=M.scarf.clone();bandMat.vertexColors=true;
+  const band=mesh(bg,bandMat,true,true);band.frustumCulled=false;pelican.add(band);
+  // tied-cloth knot at the back-right: flattened lump + wrap loop + two gathered ears
+  // (knot-local axes: x = outward radial, y = up, z = horizontal tangent)
+  const knot=new THREE.Group();pelican.add(knot);
+  const ka=SCARF_KNOT_A,kc=Math.cos(ka),ks=Math.sin(ka);
+  knot.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V3(kc,0,ks),V3(0,1,0),V3(-ks,0,kc)));
+  const k0=mesh(new THREE.SphereGeometry(.046,16,12),M.scarf,true,true);k0.position.x=.010;k0.scale.set(.80,1.02,1.06);knot.add(k0);
+  const kLoop=mesh(new THREE.TorusGeometry(.036,.0125,8,20),M.scarf,true,true);kLoop.position.x=.012;kLoop.scale.set(1,1,.84);knot.add(kLoop);
+  const eL=mesh(new THREE.SphereGeometry(.026,10,8),M.scarf,true,true);eL.position.set(-.004,.010,-.040);eL.scale.set(.90,.86,.76);knot.add(eL);
+  const eR=mesh(new THREE.SphereGeometry(.024,10,8),M.scarf,true,true);eR.position.set(-.004,-.010,.040);eR.scale.set(.90,.82,.72);knot.add(eR);
+  return {knot,band};
 })();
 const scarfChains=[];
 function makeRibbonDyn(rows,cols,mat){
@@ -2609,7 +2621,7 @@ for(let c=0;c<2;c++){
   for(let i=0;i<SCARF_N;i++){pts.push(V3(.14,.0,.05+i*SCARF_SEG));prev.push(pts[i].clone());}
   const widths=[];for(let i=0;i<SCARF_N;i++)widths.push(lerp(.095,.168,Math.min(1,i/6))*(1-.22*Math.max(0,(i-16)/6))*(c===0?1:.86)*smooth((i-.3)/3.2));
   const ribbon=makeRibbonDyn(SCARF_N,5,M.scarf);riderRoot.add(ribbon.mesh);
-  scarfChains.push({pts,prev,widths,ribbon,phase:c*2.3+rand()*.8,bias:c===0?.55:-.15,rootLocal:c===0?V3(.026,-.012,.030):V3(-.022,-.018,-.028),init:false});
+  scarfChains.push({pts,prev,widths,ribbon,phase:c*2.3+rand()*.8,bias:c===0?.55:-.15,rootLocal:c===0?V3(.030,-.010,.026):V3(-.024,-.016,-.022),init:false});
 }
 let scarfAcc=0;
 // tail physics: drag toward the apparent wind (+z, scales with speed) + gravity, with
@@ -2617,9 +2629,8 @@ let scarfAcc=0;
 const SCARF_G=8.6,SCARF_KD=.06,SCARF_BEND=.11,SCARF_SKIP=3,SCARF_LIFT=.62;
 const _scPts=[V3(),V3(),V3(),V3()];
 const _scCurve=new THREE.CatmullRomCurve3(_scPts,false,'catmullrom',.4);
-const _scNc=V3(),_scNt=V3(),_scQ=new THREE.Quaternion(),_scKnot=V3(),_scTmp=V3(),_scTmp2=V3(),_scRoot=V3();
-const _scTQ=new THREE.Quaternion(),_scIQ=new THREE.Quaternion(),_scNeckA=V3(),_scNeckB=V3(),_scHead=V3(),_scZ=V3(0,0,1);
-const _scSide=V3(),_scUp=V3(),_scMat=new THREE.Matrix4();
+const _scKnot=V3(),_scTmp=V3(),_scTmp2=V3(),_scRoot=V3();
+const _scTQ=new THREE.Quaternion(),_scIQ=new THREE.Quaternion(),_scNeckA=V3(),_scNeckB=V3(),_scHead=V3();
 function scarfCollide(p){
   // torso: squashed ellipsoid in torso-local space (follows the body's lean and bob)
   _scTmp.copy(p).sub(torsoGroup.position).applyQuaternion(_scIQ);
@@ -2642,23 +2653,104 @@ function scarfCollide(p){
   _scTmp.copy(p).sub(_scHead);const hd=_scTmp.length(),hr=.385;
   if(hd<hr){if(hd<1e-5)_scTmp.set(0,0,1);else _scTmp.multiplyScalar(1/hd);p.copy(_scHead).addScaledVector(_scTmp,hr);}
 }
+const _scBp=V3(),_scBt=V3(),_scBk=V3(),_scF={Y:0,off:0,shade:1};
+function scarfLUT(){
+  // sample the live neck curve once per frame so the horizontal slices are cheap
+  const M=SCARF_LUT_M;
+  for(let k=0;k<=M;k++){
+    const t=k/M;
+    _scCurve.getPointAt(t,_scBp);_scCurve.getTangentAt(t,_scBt).normalize();
+    const e=SCARF_LUT[k]||(SCARF_LUT[k]={});
+    e.y=_scBp.y;e.z=_scBp.z;e.ty=Math.max(.45,_scBt.y);e.tz=_scBt.z;e.r=SCARF_NECK_R(t);
+  }
+}
+function scarfSlice(Y,sn,cs,off,out){
+  // point on the neck tube (+ radial thickness off) in the horizontal plane y = Y at
+  // azimuth (cs,0,sn); the neck leans back, so plug the tube's local frame into the plane
+  const M=SCARF_LUT_M;let yt=Y;
+  for(let it=0;it<4;it++){
+    let lo=0,hi=M;
+    while(hi-lo>1){const m=(lo+hi)>>1;if(SCARF_LUT[m].y<yt)lo=m;else hi=m;}
+    const a=SCARF_LUT[lo],b=SCARF_LUT[hi],f=clamp((yt-a.y)/Math.max(1e-5,b.y-a.y),0,1);
+    const ty=a.ty+(b.ty-a.ty)*f,tz=a.tz+(b.tz-a.tz)*f,r=a.r+(b.r-a.r)*f;
+    const rho=r/Math.sqrt(cs*cs+sn*sn*ty*ty);
+    yt=clamp(yt+.65*(Y+rho*sn*ty*tz-yt),SCARF_LUT[0].y,SCARF_LUT[M].y);
+  }
+  let lo=0,hi=M;
+  while(hi-lo>1){const m=(lo+hi)>>1;if(SCARF_LUT[m].y<yt)lo=m;else hi=m;}
+  const a=SCARF_LUT[lo],b=SCARF_LUT[hi],f=clamp((yt-a.y)/Math.max(1e-5,b.y-a.y),0,1);
+  const ty=a.ty+(b.ty-a.ty)*f,tz=a.tz+(b.tz-a.tz)*f,r=a.r+(b.r-a.r)*f,z=a.z+(b.z-a.z)*f;
+  const rho=r/Math.sqrt(cs*cs+sn*sn*ty*ty),zAxis=z-(yt-Y)*(tz/ty),rr=rho+off;
+  out.set(cs*rr,Y,zAxis+sn*rr);
+  return out;
+}
+function scarfBandField(ph,v,out){
+  // cloth wrap at horizontal azimuth ph (0=+right, pi/2=back/nape, -pi/2=front):
+  // world height Y, radial thickness off above the neck surface, baked fold shade
+  const sn=Math.sin(ph),front=smooth(clamp(-sn*1.35+.25,0,1));
+  let d=ph-SCARF_KNOT_A;d=Math.atan2(Math.sin(d),Math.cos(d));
+  const gather=Math.exp(-(d*d)/(.55*.55));
+  const wave=1+.045*Math.sin(3*ph+1.2)+.028*Math.sin(5*ph-.6)+.03*Math.sin(2*ph+2.4);
+  const yc=SCARF_Y0+SCARF_TILT*sn;
+  // the nape rides high above the back fluff, the front hangs low and drapes over the throat
+  const top=yc+SCARF_BAND_H*.5*(1-.22*front*front)*wave;
+  const bot=yc-SCARF_BAND_H*.5*(1+.75*Math.pow(front,1.5))*wave-SCARF_DRAPE*Math.pow(front,1.6);
+  out.Y=bot+v*(top-bot);
+  const dome=Math.pow(Math.max(0,Math.sin(Math.PI*v)),.62);
+  // soft diagonal folds wrapping round the neck + tight gathers converging on the knot
+  const f1=Math.sin(6*ph-2.4*v+.9+1.05*Math.sin(3*ph+.4));
+  const f2=Math.sin(10*ph+4.0*v+2.3);
+  const f3=Math.sin(15*ph-5.2*v+.4);
+  const folds=(f1*(.0135+.006*gather+.003*front)+f2*.0055+f3*.0080*gather)*dome;
+  // one end of the cloth laps over the other just past the knot
+  const lap=.008*smooth((d-.05)/.22);
+  // rolled hems along the top and bottom edges so the cloth has a finished edge
+  const hem=.0075*(Math.exp(-Math.pow((v-.09)/.055,2))+Math.exp(-Math.pow((v-.91)/.055,2)));
+  out.off=.004+dome*(.013+.017*gather+lap)+folds+.011*front*dome*(1-v)+hem;
+  const nf=f1*.62+f2*.26+f3*.22;
+  out.shade=clamp(.90+nf*(.13+.05*gather)-.11*(1-dome)-.07*gather*Math.max(0,.55-v)+hem*3,.56,1.04);
+  return out;
+}
+function fitScarfBand(){
+  // rebuild the neckerchief in pelican space from the live neck curve
+  scarfLUT();
+  const band=scarfRig.band,g=band.geometry,rows=SCARF_BAND_R,cols=SCARF_BAND_C+1;
+  const pos=g.attributes.position.array,col=g.attributes.color.array;
+  for(let i=0;i<rows;i++){
+    const v=i/(rows-1);
+    for(let j=0;j<cols;j++){
+      const ph=j/(cols-1)*TAU;
+      scarfBandField(ph,v,_scF);
+      scarfSlice(_scF.Y,Math.sin(ph),Math.cos(ph),_scF.off,_scBk);
+      const kk=(i*cols+j)*3;
+      pos[kk]=_scBk.x;pos[kk+1]=_scBk.y;pos[kk+2]=_scBk.z;
+      col[kk]=_scF.shade;col[kk+1]=_scF.shade*.985;col[kk+2]=_scF.shade*.972;
+    }
+  }
+  // seat the knot on the cloth at the back-right
+  scarfBandField(SCARF_KNOT_A,.55,_scF);
+  scarfSlice(_scF.Y,Math.sin(SCARF_KNOT_A),Math.cos(SCARF_KNOT_A),_scF.off,_scBk);
+  scarfRig.knot.position.set(_scBk.x+Math.cos(SCARF_KNOT_A)*.010,_scBk.y,_scBk.z+Math.sin(SCARF_KNOT_A)*.010);
+  _scKnot.copy(scarfRig.knot.position);
+  g.attributes.position.needsUpdate=true;g.attributes.color.needsUpdate=true;g.computeVertexNormals();
+  // weld the normals of the duplicated seam column (azimuth = 0 / 2pi)
+  const nr=g.attributes.normal.array;
+  for(let i=0;i<rows;i++){
+    const a=i*cols*3,b=(i*cols+cols-1)*3;
+    const mx=nr[a]+nr[b],my=nr[a+1]+nr[b+1],mz=nr[a+2]+nr[b+2],ml=Math.hypot(mx,my,mz)||1;
+    nr[a]=nr[b]=mx/ml;nr[a+1]=nr[b+1]=my/ml;nr[a+2]=nr[b+2]=mz/ml;
+  }
+  g.attributes.normal.needsUpdate=true;g.computeBoundingSphere();
+}
 function updateScarf(dt,p0,midA,midB,hb){
-  // fit the wrap + knot to the neck curve (pelican-local space)
+  // fit the wrap + knot to the live neck curve (pelican-local space)
   _scPts[0].copy(p0);_scPts[1].copy(midA);_scPts[2].copy(midB);_scPts[3].copy(hb);
-  // exact same cross-section frame as the neck tube in makeDynamicTube:
-  // side = tangent x worldZ, up = side x tangent, so the torus plane is perpendicular to the neck
   _scCurve.updateArcLengths();
-  _scCurve.getPointAt(SCARF_T,_scNc);_scCurve.getTangentAt(SCARF_T,_scNt).normalize();
-  _scSide.crossVectors(_scNt,_scZ);if(_scSide.lengthSq()<1e-4)_scSide.set(1,0,0);else _scSide.normalize();
-  _scUp.crossVectors(_scSide,_scNt).normalize();
-  _scMat.makeBasis(_scSide,_scUp,_scTmp.copy(_scNt).negate());
-  _scQ.setFromRotationMatrix(_scMat);
-  scarfRig.g.position.copy(_scNc);scarfRig.g.quaternion.copy(_scQ);
-  _scKnot.copy(scarfRig.knot.position).applyQuaternion(_scQ).add(_scNc);
+  fitScarfBand();
   _scNeckA.copy(p0);_scNeckB.copy(hb);_scHead.copy(headGroup.position);_scHead.y-=.01;
   for(let ci=0;ci<2;ci++){
     const ch=scarfChains[ci];if(ch.init)continue;ch.init=true;
-    _scRoot.copy(ch.rootLocal).applyQuaternion(_scQ).add(_scKnot);
+    _scRoot.copy(ch.rootLocal).add(_scKnot);
     for(let i=0;i<SCARF_N;i++){ch.pts[i].set(_scRoot.x-.05*ci*i/SCARF_N,_scRoot.y-.25*i*SCARF_SEG,_scRoot.z+.968*i*SCARF_SEG);ch.prev[i].copy(ch.pts[i]);}
   }
   scarfAcc=Math.min(scarfAcc+dt,.1);
@@ -2670,7 +2762,7 @@ function updateScarf(dt,p0,midA,midB,hb){
     const wz0=1.40+spd*1.25,amp=.55+spd*.10,liftF=clamp((spd-3)/3,0,1);
     for(let ci=0;ci<2;ci++){
       const ch=scarfChains[ci];
-      _scRoot.copy(ch.rootLocal).applyQuaternion(_scQ).add(_scKnot);
+      _scRoot.copy(ch.rootLocal).add(_scKnot);
       const root=_scRoot;
       for(let i=1;i<SCARF_N;i++){
         const p=ch.pts[i],pr=ch.prev[i];
