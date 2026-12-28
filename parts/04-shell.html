@@ -1,0 +1,270 @@
+﻿</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body class="in-intro">
+<div id="stage">
+  <canvas id="view"></canvas>
+  <div id="grade"></div>
+  <div id="grain"></div>
+
+  <div id="ui">
+    <header id="brand">
+      <div class="brandmark">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <ellipse cx="18.6" cy="29.4" rx="8" ry="9.6" transform="rotate(16 18.6 29.4)" fill="#fff7e8"/>
+          <circle cx="24.6" cy="15.6" r="7" fill="#fff7e8"/>
+          <path d="M30.4 13.4 44 16.4 30.8 18.6z" fill="#ffd27a"/>
+          <path d="M30.4 17.8 43 16.8c-1.6 6.4-7 9.4-12.2 6.8-1.2-.6-1.8-1.6-1.9-2.8z" fill="#ff8a3c"/>
+          <rect x="20.8" y="12.6" width="8.6" height="4.6" rx="2.3" fill="#0b1c24"/>
+          <path d="M29.4 14.4 32.2 15" fill="none" stroke="#0b1c24" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M13.8 24.8c3.2 2.6 7.4 2.8 11 .6" fill="none" stroke="#ff5b42" stroke-width="3.2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <h1>PELICAN <b>ON WHEELS</b></h1>
+        <div class="brand-sub"><span>A SEASIDE COMEDY</span><i></i><span class="cn">疯狂骑行的鹈鹕</span></div>
+      </div>
+    </header>
+
+    <div id="topright">
+      <button id="soundChip" class="chip glass-ink" type="button" aria-pressed="false" aria-label="开启海岸之声（M）" title="开启声音 (M)">
+        <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span id="soundLabel">SOUND OFF</span>
+      </button>
+      <button id="helpBtn" class="sq-btn glass-ink" type="button" aria-label="操作指南（?）" title="操作指南 (?)">
+        <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9.3a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.2-2.7 4"/><circle cx="12" cy="17.2" r=".9" fill="currentColor" stroke="none"/></svg>
+      </button>
+    </div>
+
+    <section id="director" class="glass-ink" aria-label="镜头导播">
+      <button id="camPrev" class="dirbtn" type="button" aria-label="上一个机位" title="上一个机位">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+      </button>
+      <div class="dir-info">
+        <div class="dir-eyebrow"><span class="live-dot"></span><span id="modeState">CINEMATIC INTRO</span><span class="dir-slash">/</span><span id="modeIndex">PROLOGUE</span></div>
+        <div class="dir-title" id="dirTitle"><span id="modeText">OPENING SEQUENCE</span><span id="modeSub">电影开场</span></div>
+      </div>
+      <button id="camNext" class="dirbtn" type="button" aria-label="下一个机位" title="下一个机位">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg>
+      </button>
+      <div id="camSegs" class="dir-segs" role="group" aria-label="机位选择"></div>
+    </section>
+
+    <div id="drive">
+      <div id="speedo" class="glass-ink">
+        <svg class="gauge" viewBox="0 0 180 180" aria-hidden="true">
+          <defs>
+            <linearGradient id="speedGrad" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0" stop-color="#5fe3dc"/><stop offset=".55" stop-color="#ffd27a"/><stop offset="1" stop-color="#ff6a4d"/>
+            </linearGradient>
+            <radialGradient id="speedCore" cx=".5" cy=".42" r=".62">
+              <stop offset="0" stop-color="rgba(255,255,255,.10)"/><stop offset="1" stop-color="rgba(255,255,255,0)"/>
+            </radialGradient>
+          </defs>
+          <circle cx="90" cy="90" r="86" fill="url(#speedCore)"/>
+          <circle cx="90" cy="90" r="84" fill="none" stroke="rgba(255,247,232,.10)" stroke-width="1"/>
+          <g id="speedTicks"></g>
+          <path class="gauge-track" d="M 37.68 142.32 A 74 74 0 1 1 142.32 142.32" pathLength="100"/>
+          <path id="speedArc" d="M 37.68 142.32 A 74 74 0 1 1 142.32 142.32" pathLength="100" stroke-dashoffset="100"/>
+          <circle id="speedSet" cx="37.68" cy="142.32" r="2.6"/>
+          <g id="needle" transform="rotate(225 90 90)">
+            <line x1="90" y1="20" x2="90" y2="44"/>
+            <circle cx="90" cy="46" r="2.2"/>
+          </g>
+        </svg>
+        <div class="readout">
+          <div id="speedVal">00</div>
+          <div id="speedUnit">KM / H</div>
+          <div id="speedSub">CRUISING</div>
+        </div>
+      </div>
+      <div id="throttle" class="glass-ink" role="group" aria-label="调速">
+        <button class="thr-btn" type="button" data-speed="up" aria-label="加速（W）" title="加速 (W / ↑)">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></svg>
+        </button>
+        <span class="thr-sep"></span>
+        <button class="thr-btn" type="button" data-speed="down" aria-label="减速（S）" title="减速 (S / ↓)">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M5.5 12h13"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <nav id="controls" class="glass-ink" aria-label="控制栏">
+      <button class="dockbtn" type="button" data-act="cam" title="切换镜头 (C)" aria-label="切换镜头">
+        <svg class="ico" viewBox="0 0 24 24"><rect x="2.5" y="6.5" width="13" height="11" rx="2.6"/><path d="M15.5 10.6 21.5 7.4v9.2l-6-3.2"/></svg>
+        <span class="dock-label">镜头</span><kbd class="dock-key">C</kbd>
+      </button>
+      <button class="dockbtn" type="button" data-act="bell" title="按铃 (B)" aria-label="按响车铃">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M6 16.5h12l-1.6-2.2V10a4.4 4.4 0 0 0-8.8 0v4.3L6 16.5Z"/><path d="M10 19.2a2.2 2.2 0 0 0 4 0"/><path d="M12 3.2v1.6"/></svg>
+        <span class="dock-label">车铃</span><kbd class="dock-key">B</kbd>
+      </button>
+      <button class="dockbtn" type="button" data-act="jump" title="随机整活 (J)" aria-label="随机整活">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M10.5 3.5 12.3 8l4.5 1.8-4.5 1.8-1.8 4.5-1.8-4.5L4.2 9.8 8.7 8l1.8-4.5Z"/><path d="m18.2 14.8.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8.8-2.1Z"/></svg>
+        <span class="dock-label">整活</span><kbd class="dock-key">J</kbd>
+      </button>
+      <button class="dockbtn" type="button" data-act="pause" title="暂停 / 继续 (空格)" aria-label="暂停（空格）" aria-pressed="false">
+        <svg class="ico ic-pause" viewBox="0 0 24 24"><rect x="7" y="5" width="3.4" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.6" y="5" width="3.4" height="14" rx="1.2" fill="currentColor" stroke="none"/></svg>
+        <svg class="ico ic-play" viewBox="0 0 24 24"><path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8A.8.8 0 0 0 8 5.2Z" fill="currentColor" stroke="none"/></svg>
+        <span class="dock-label">暂停</span><kbd class="dock-key">␣</kbd>
+      </button>
+      <span class="docksep" aria-hidden="true"></span>
+      <button class="dockbtn" type="button" data-act="sound" title="声音 (M)" aria-label="声音开关">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M4 9.5h3.2L12 5.8v12.4l-4.8-3.7H4z"/><path d="M15.4 9a4.2 4.2 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/></svg>
+        <span class="dock-label">声音</span><kbd class="dock-key">M</kbd>
+      </button>
+      <button class="dockbtn" type="button" data-act="full" title="全屏 (F)" aria-label="全屏">
+        <svg class="ico ic-expand" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M20 15v5h-5M4 15v5h5"/></svg>
+        <svg class="ico ic-compress" viewBox="0 0 24 24"><path d="M4 9h5V4M20 9h-5V4M15 20v-5h5M9 20v-5H4"/></svg>
+        <span class="dock-label">全屏</span><kbd class="dock-key">F</kbd>
+      </button>
+      <button class="dockbtn" type="button" data-act="hide" title="隐藏界面 / 纯画面模式 (H)" aria-label="隐藏界面">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 6.2A9.7 9.7 0 0 1 12 6c5 0 8.6 4.5 9.8 6a1.6 1.6 0 0 1 0 1.9 16 16 0 0 1-2.7 3.2M6.3 7.9A16 16 0 0 0 2.2 12a1.6 1.6 0 0 0 0 1.9C3.4 15.4 7 20 12 20c1.5 0 2.9-.4 4.2-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+        <span class="dock-label">隐藏</span><kbd class="dock-key">H</kbd>
+      </button>
+    </nav>
+
+    <aside id="eventCard" class="glass-ink" aria-label="正在上演的整活">
+      <div class="ev-head"><span class="ev-eyebrow">NOW SHOWING · 正在上演</span><span class="ev-queue" id="evQueue">已排队下一个</span></div>
+      <div class="ev-body">
+        <span class="ev-emoji" id="evEmoji">🐟</span>
+        <div style="min-width:0"><div class="ev-title" id="evTitle">小鱼抗议</div><div class="ev-sub" id="evSub">放我下来！！</div></div>
+      </div>
+      <div class="ev-bar"><i id="evFill"></i></div>
+    </aside>
+
+    <div id="hint" aria-hidden="true">
+      <div class="hint-row"><kbd>拖动</kbd><span>环绕观察</span><kbd>滚轮</kbd><span>缩放</span></div>
+      <div class="hint-row"><kbd>W</kbd><kbd>S</kbd><span>调速</span><kbd>1–9</kbd><span>机位</span><kbd>?</kbd><span>指南</span></div>
+    </div>
+
+    <div id="toast" role="status" aria-live="polite"></div>
+
+    <div id="audioPrompt" class="glass-ink" role="button" tabindex="0" aria-label="点击开启海岸之声">
+      <span class="ap-ico"><svg class="ico" viewBox="0 0 24 24"><path d="M4 9.5h3.2L12 5.8v12.4l-4.8-3.7H4z"/><path d="M15.4 9a4.2 4.2 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/></svg></span>
+      <span>点击任意处 · 开启海岸之声</span><b>SOUND ON</b>
+    </div>
+  </div>
+
+  <div id="photoBadge" aria-hidden="true">
+    <svg class="ico" viewBox="0 0 24 24"><path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+    <span>纯画面模式</span><span>按 <kbd>H</kbd> 恢复界面</span>
+  </div>
+
+  <div id="pauseOverlay" class="overlay" aria-hidden="true">
+    <div class="pause-card glass-panel" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+      <div class="pause-top">
+        <div class="pause-badge"><svg class="ico" viewBox="0 0 24 24"><rect x="7" y="5" width="3.4" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.6" y="5" width="3.4" height="14" rx="1.2" fill="currentColor" stroke="none"/></svg></div>
+        <div><div class="eyebrow">TAKE A BREATH</div><h2 id="pauseTitle">暂停中</h2></div>
+      </div>
+      <p class="pause-line">海风停在了半路，鹈鹕也歇口气。</p>
+      <div class="pause-status">
+        <div class="ps-item"><b>当前机位</b><span id="pauseCam">开场 · 电影运镜</span></div>
+        <div class="ps-item"><b>当前时速</b><span id="pauseSpeed">23 KM/H</span></div>
+        <div class="ps-item"><b>骑行里程</b><span id="pauseDist">0.00 KM</span></div>
+      </div>
+      <div class="pause-actions">
+        <button class="btn primary" type="button" data-overlay="resume"><svg class="ico" viewBox="0 0 24 24"><path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8A.8.8 0 0 0 8 5.2Z" fill="currentColor" stroke="none"/></svg>继续骑行<kbd>空格</kbd></button>
+        <button class="btn" type="button" data-overlay="restart"><svg class="ico" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4 4.5v4.2h4.2"/></svg>重新开始<kbd>R</kbd></button>
+        <button class="btn" type="button" data-overlay="help"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9.3a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.2-2.7 4"/><circle cx="12" cy="17.2" r=".9" fill="currentColor" stroke="none"/></svg>操作指南<kbd>?</kbd></button>
+      </div>
+      <div class="pause-foot">
+        <span><kbd>C</kbd>切换机位</span><span><kbd>J</kbd>整活</span><span><kbd>H</kbd>隐藏界面</span><span><kbd>Esc</kbd>继续</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="helpOverlay" class="overlay" aria-hidden="true">
+    <div class="help-card glass-panel" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <header class="help-head">
+        <div><div class="eyebrow">FIELD GUIDE · 操作指南</div><h2 id="helpTitle">怎么玩</h2></div>
+        <button class="iconbtn" type="button" data-overlay="closeHelp" aria-label="关闭操作指南"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </header>
+      <div class="help-grid">
+        <section class="help-col">
+          <h3><svg class="ico" viewBox="0 0 24 24"><rect x="2.5" y="6.5" width="13" height="11" rx="2.6"/><path d="M15.5 10.6 21.5 7.4v9.2l-6-3.2"/></svg>镜头导演</h3>
+          <ul class="keylist">
+            <li><span class="keys"><kbd>拖动</kbd></span><span>按住画面拖动鼠标 / 单指拖动，进入自由视角环绕观察</span></li>
+            <li><span class="keys"><kbd>滚轮</kbd></span><span>自由视角下拉近或推远镜头</span></li>
+            <li><span class="keys"><kbd>C</kbd><kbd>1</kbd>–<kbd>9</kbd></span><span>按 C 轮换机位，或按数字键直接跳到指定机位</span></li>
+            <li><span class="keys"><kbd>双击</kbd><kbd>Esc</kbd></span><span>退出自由视角，回到自动导演</span></li>
+          </ul>
+          <h3><svg class="ico" viewBox="0 0 24 24"><path d="M6 16.5h12l-1.6-2.2V10a4.4 4.4 0 0 0-8.8 0v4.3L6 16.5Z"/><path d="M10 19.2a2.2 2.2 0 0 0 4 0"/><path d="M12 3.2v1.6"/></svg>互动与整活</h3>
+          <ul class="keylist">
+            <li><span class="keys"><kbd>W</kbd><kbd>S</kbd></span><span>加速 / 减速（↑ / ↓ 同样可用），也可按住左下角 + − 按钮</span></li>
+            <li><span class="keys"><kbd>B</kbd></span><span>按响车铃，叮铃铃——借过借过</span></li>
+            <li><span class="keys"><kbd>J</kbd></span><span>随机整活；正在整活时会自动排队下一个</span></li>
+            <li><span class="keys"><kbd>空格</kbd></span><span>暂停 / 继续，暂停面板里可重开或查看统计</span></li>
+          </ul>
+        </section>
+        <section class="help-col">
+          <h3><svg class="ico" viewBox="0 0 24 24"><path d="M4 9.5h3.2L12 5.8v12.4l-4.8-3.7H4z"/><path d="M15.4 9a4.2 4.2 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/></svg>画面与声音</h3>
+          <ul class="keylist">
+            <li><span class="keys"><kbd>M</kbd></span><span>静音 / 恢复海岸之声（首次点击页面任意处即可解锁声音）</span></li>
+            <li><span class="keys"><kbd>F</kbd></span><span>进入 / 退出全屏</span></li>
+            <li><span class="keys"><kbd>H</kbd></span><span>隐藏 / 显示全部界面，进入纯画面模式</span></li>
+            <li><span class="keys"><kbd>R</kbd></span><span>重新开始，并重播开场</span></li>
+          </ul>
+          <h3><svg class="ico" viewBox="0 0 24 24"><path d="M10.5 3.5 12.3 8l4.5 1.8-4.5 1.8-1.8 4.5-1.8-4.5L4.2 9.8 8.7 8l1.8-4.5Z"/><path d="m18.2 14.8.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8.8-2.1Z"/></svg>整活图鉴 <em>10</em></h3>
+          <div class="evdex">
+            <span><i>🔔</i>车铃</span><span><i>🐟</i>小鱼抗议</span><span><i>🦋</i>蝴蝶歇脚</span><span><i>🕊️</i>海鸥搭车</span><span><i>💨</i>上坡喘气</span>
+            <span><i>🌊</i>下坡起飞</span><span><i>🤧</i>打喷嚏</span><span><i>💦</i>水坑溅花</span><span><i>🐢</i>乌龟慢行</span><span><i>👀</i>偷瞄镜头</span>
+          </div>
+        </section>
+      </div>
+      <footer class="help-foot">
+        <span>点击空白处或按 <kbd>Esc</kbd> 关闭</span>
+        <span>打开本页时会自动暂停骑行</span>
+      </footer>
+    </div>
+  </div>
+
+  <div id="bars"></div>
+
+  <div id="loader" role="status" aria-live="polite">
+    <div class="loadwrap">
+      <div class="loadmarq">A PELICAN PICTURE PRESENTS</div>
+      <div class="loadbird"><div class="body"></div><div class="head"></div><div class="beak"></div><div class="pouch"></div><div class="eye"></div></div>
+      <div class="loadtitle">A SEASIDE COMEDY IN MOTION</div>
+      <div class="loadsub">PELICAN ON WHEELS<small>疯狂骑行的鹈鹕</small></div>
+      <div class="loadbar"><i id="loadFill"></i></div>
+      <div class="loadmeta"><span id="loadStatus">正在铺建阿马尔菲海岸</span><span id="loadPct">00%</span></div>
+      <div class="loadtips"><span><b>建议佩戴耳机</b> · BEST WITH SOUND</span><i></i><span>全程序化 3D · 零外部素材</span></div>
+    </div>
+  </div>
+  <div id="errorBox"></div>
+</div>
+
+<script>
+  window.addEventListener('error', function(e){
+    var b=document.getElementById('errorBox'); if(!b) return;
+    b.style.display='block'; b.textContent='Runtime error: '+(e.message||e.error)+'\n'+(e.filename||'')+':'+(e.lineno||'');
+  });
+  window.addEventListener('unhandledrejection', function(e){
+    var b=document.getElementById('errorBox'); if(!b) return;
+    b.style.display='block'; b.textContent='Runtime error: '+((e.reason&&e.reason.message)||e.reason);
+  });
+  (function(){
+    var fill=document.getElementById('loadFill'), st=document.getElementById('loadStatus'), pct=document.getElementById('loadPct');
+    var steps=[[16,'正在铺建阿马尔菲海岸'],[38,'正在给鹈鹕戴上墨镜'],[60,'正在调试单车链条'],[80,'正在唤醒海风与浪花'],[92,'即将开场 · 请稍候']];
+    var i=0;
+    function tick(){
+      if(window.__pelicanReady||i>=steps.length)return;
+      if(fill)fill.style.width=steps[i][0]+'%';
+      if(st)st.textContent=steps[i][1];
+      if(pct)pct.textContent=(steps[i][0]<10?'0':'')+steps[i][0]+'%';
+      i++;
+      if(i<steps.length)setTimeout(tick, 380+i*170);
+    }
+    setTimeout(tick, 60);
+    setTimeout(function(){
+      if(!window.__pelicanReady&&st){ st.textContent='仍在加载 Three.js · 请检查网络连接'; st.classList.add('warn'); }
+    }, 12000);
+  })();
+</script>

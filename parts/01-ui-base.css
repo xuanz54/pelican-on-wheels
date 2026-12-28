@@ -1,0 +1,73 @@
+/* ============================================================
+   UI · DESIGN TOKENS + BASE LAYERS  (Riviera Cinema system)
+   ============================================================ */
+:root{
+  --ink:#07161d; --ink-2:#0c232d; --ink-3:#123543;
+  --cream:#fff7e8; --cream-2:rgba(255,247,232,.76); --cream-3:rgba(255,247,232,.5);
+  --coral:#ff5b42; --coral-2:#ff7a5c; --coral-deep:#d93c25;
+  --sun:#ffd27a; --amber:#ffb547; --sea:#2fc3c0; --mint:#8df0e6; --ok:#8dffc0;
+  --font:"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --font-display:"Bahnschrift","Avenir Next Condensed","DIN Alternate","Franklin Gothic Medium","Segoe UI",sans-serif;
+  --ease-out:cubic-bezier(.16,1,.3,1);
+  --ease-spring:cubic-bezier(.34,1.56,.64,1);
+  --stroke:rgba(255,247,232,.14); --stroke-2:rgba(255,247,232,.28);
+  --shadow:0 18px 48px rgba(2,12,17,.46),0 2px 6px rgba(2,12,17,.32);
+  --blur:blur(16px) saturate(1.35);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#06131a;color:var(--cream);
+  font-family:var(--font);-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;
+  -webkit-tap-highlight-color:transparent}
+button{font-family:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus{outline:none}
+button:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+svg{display:block}
+kbd{font-family:var(--font-display);font-size:9.5px;font-weight:700;letter-spacing:.06em;line-height:1;padding:0 6px;height:20px;min-width:20px;
+  border-radius:6px;color:rgba(255,247,232,.94);background:rgba(255,247,232,.10);border:1px solid rgba(255,247,232,.18);
+  border-bottom-color:rgba(0,0,0,.45);box-shadow:0 1px 0 rgba(0,0,0,.28);display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.ico.fill{fill:currentColor;stroke:none}
+
+#stage{position:fixed;inset:0;background:radial-gradient(circle at 50% 45%,#2b6d7a,#07131a);isolation:isolate}
+canvas#view{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none;cursor:grab}
+body.dragging canvas#view{cursor:grabbing}
+#grade{position:absolute;inset:0;pointer-events:none;z-index:3;
+  background:radial-gradient(ellipse at 50% 45%,transparent 48%,rgba(5,14,20,.28) 100%);mix-blend-mode:multiply}
+#grain{position:absolute;inset:-50%;pointer-events:none;z-index:4;opacity:.035;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation:grainShift .35s steps(2) infinite}
+@keyframes grainShift{0%{transform:translate(0,0)}50%{transform:translate(2%,-1%)}100%{transform:translate(-1%,2%)}}
+
+/* cinema letterbox: only while the opening sequence plays */
+#bars{position:absolute;inset:0;pointer-events:none;z-index:6}
+#bars:before,#bars:after{content:"";position:absolute;left:0;right:0;height:5.2vh;background:#02090c;
+  transition:height 1.1s var(--ease-out),opacity 1.1s ease}
+#bars:before{top:0}#bars:after{bottom:0}
+body:not(.in-intro) #bars:before,body:not(.in-intro) #bars:after,
+body.ui-hidden #bars:before,body.ui-hidden #bars:after{height:0;opacity:0}
+
+/* shared surfaces */
+.glass-ink{position:relative;background:linear-gradient(158deg,rgba(19,48,60,.74),rgba(7,23,30,.66));
+  border:1px solid var(--stroke);box-shadow:var(--shadow),inset 0 1px 0 rgba(255,247,232,.14);
+  -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.glass-panel{background:linear-gradient(165deg,rgba(17,44,55,.93),rgba(6,20,27,.91));
+  border:1px solid rgba(255,247,232,.18);box-shadow:0 40px 100px rgba(1,8,12,.65),inset 0 1px 0 rgba(255,247,232,.18);
+  -webkit-backdrop-filter:blur(24px) saturate(1.3);backdrop-filter:blur(24px) saturate(1.3)}
+.eyebrow{font-family:var(--font-display);font-size:9px;font-weight:700;letter-spacing:.34em;color:var(--sun);text-transform:uppercase}
+
+/* UI root */
+#ui{position:absolute;inset:0;z-index:10;pointer-events:none;
+  transition:opacity .55s var(--ease-out),visibility .55s}
+body.ui-hidden #ui{opacity:0!important;visibility:hidden}
+#ui button,#ui .chip,#ui #audioPrompt{pointer-events:auto}
+@keyframes floatIn{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
+@keyframes apFloat{0%,100%{translate:0 0}50%{translate:0 -4px}}
+@keyframes livePulse{0%,100%{opacity:1;scale:1}50%{opacity:.4;scale:.78}}
+@keyframes eqBounce{0%,100%{height:4px}50%{height:14px}}
+@keyframes titleSwap{from{opacity:0;translate:0 6px}to{opacity:1;translate:0 0}}
+@keyframes dockPulse{0%{scale:.9}100%{scale:1}}
+
+/* perf fallback: swap live blur for solid ink when dynamic resolution drops low */
+body.lowfx .glass-ink,body.lowfx #toast,body.lowfx #audioPrompt,body.lowfx .brandmark{
+  background:linear-gradient(160deg,rgba(11,32,41,.93),rgba(6,20,26,.9))!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important}

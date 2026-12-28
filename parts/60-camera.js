@@ -56,9 +56,23 @@ function setManualFromCurrent(){
 }
 function skipIntroIfNeeded(){if(!introDone){introDone=true;camState.modeIdx=0;camState.modeT=0;}}
 function nextCamera(){
-  if(!introDone){introDone=true;camState.auto=true;camState.manual=false;camState.modeIdx=1;camState.modeT=0;return;}
-  if(camState.manual){camState.manual=false;camState.auto=true;camState.modeIdx=(camState.modeIdx+1)%MODES.length;camState.modeT=0;return;}
-  camState.modeIdx=(camState.modeIdx+1)%MODES.length;camState.modeT=0;
+  if(!introDone){introDone=true;camState.auto=true;camState.manual=false;camState.modeIdx=1;camState.modeT=0;camState.shakeKick=.05;return;}
+  if(camState.manual){camState.manual=false;camState.auto=true;camState.dragging=false;camState.modeIdx=(camState.modeIdx+1)%MODES.length;camState.modeT=0;camState.shakeKick=.05;return;}
+  camState.modeIdx=(camState.modeIdx+1)%MODES.length;camState.modeT=0;camState.shakeKick=.05;
+}
+function prevCamera(){
+  if(!introDone){introDone=true;camState.auto=true;camState.manual=false;camState.modeIdx=MODES.length-1;camState.modeT=0;camState.shakeKick=.05;return;}
+  if(camState.manual){camState.manual=false;camState.auto=true;camState.dragging=false;camState.modeIdx=(camState.modeIdx-1+MODES.length)%MODES.length;camState.modeT=0;camState.shakeKick=.05;return;}
+  camState.modeIdx=(camState.modeIdx-1+MODES.length)%MODES.length;camState.modeT=0;camState.shakeKick=.05;
+}
+function setCamera(i){
+  introDone=true;camState.manual=false;camState.auto=true;camState.dragging=false;camState.lastPointer=null;
+  camState.modeIdx=((i%MODES.length)+MODES.length)%MODES.length;camState.modeT=0;camState.shakeKick=.055;
+}
+function exitManual(){
+  if(!camState.manual)return false;
+  camState.manual=false;camState.auto=true;camState.dragging=false;camState.lastPointer=null;camState.modeT=0;
+  return true;
 }
 function resetCamera(){
   camState.modeIdx=0;camState.modeT=0;camState.auto=true;camState.manual=false;camState.dragging=false;
@@ -163,6 +177,7 @@ canvas.addEventListener('pointerdown',e=>{
   if(e.button!==0&&e.pointerType==='mouse')return;
   canvas.setPointerCapture(e.pointerId);
   skipIntroIfNeeded();setManualFromCurrent();camState.lastPointer={x:e.clientX,y:e.clientY};
+  document.body.classList.add('dragging');
 });
 canvas.addEventListener('pointermove',e=>{
   if(!camState.dragging||!camState.lastPointer)return;
@@ -170,8 +185,10 @@ canvas.addEventListener('pointermove',e=>{
   camState.lastPointer={x:e.clientX,y:e.clientY};
   camState.yaw-=dx*.0058;camState.pitch=clamp(camState.pitch-dy*.0042,.045,1.34);
 });
-function endDrag(e){camState.dragging=false;camState.lastPointer=null;}
+function endDrag(e){camState.dragging=false;camState.lastPointer=null;document.body.classList.remove('dragging');}
 canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag);
+canvas.addEventListener('lostpointercapture',endDrag);
+canvas.addEventListener('dblclick',()=>{if(camState.manual){exitManual();lastCamKey='';}});
 canvas.addEventListener('wheel',e=>{
   e.preventDefault();
   if(window.__pelicanCamLock)return;
