@@ -50,7 +50,7 @@ const rig={
   headRotVelX:0,headRotVelY:0,headRotVelZ:0,
   belly:0,bellyVel:0,bump:0,bumpVel:0,lean:0,leanVel:0,
   blinkTimer:2.2,blinkPulse:0,angryTwitch:0,
-  pouchRipple:1,lastJaw:0,headBase:V3(),neckStart:V3(),scarfAnchor:V3(),
+  pouchRipple:1,lastJaw:0,headBase:V3(),neckStart:V3(),
   wingTargetR:V3(),wingTargetL:V3()
 };
 
@@ -311,9 +311,8 @@ function updateRig(dt){
   const midA=_v1.copy(_p0).lerp(_hb,.36);midA.z-=.165+rig.forward*.04;
   const midB=_v2.copy(_p0).lerp(_hb,.72);midB.z+=.055;midB.y+=.015;
   neck.update([_p0,midA,midB,_hb]);
-  // scarf anchor at the back/side of the neck base
-  rig.scarfAnchor.copy(_p0).add(_v1.set(.15,.12,.15).applyQuaternion(torsoQ));
-  updateScarf(dt,rig.scarfAnchor);
+  // scarf wrap + tails follow the same neck curve as the neck tube
+  updateScarf(dt,_p0,midA,midB,_hb);
   // pouch, face, tail
   updateFace(dt);updateTailPouch(dt);
   // wings and legs

@@ -2553,15 +2553,26 @@ const helmet=new THREE.Group();helmet.position.set(0,.262,.052);helmet.rotation.
   const buckle=mesh(new THREE.BoxGeometry(.035,.026,.012),M.gold,true,false);buckle.position.set(.1,-.345,-.105);headGroup.add(buckle);
 })();
 
-/* ---------------- red scarf (Verlet cloth) ---------------- */
-const scarfWrap=(function(){
-  const g=new THREE.Group();g.position.set(0,.44,-.24);g.rotation.x=.55;g.rotation.z=.06;
-  const ring=mesh(new THREE.TorusGeometry(.245,.068,12,36),M.scarf,true,true);ring.scale.set(1.04,.95,1.1);g.add(ring);
-  const ring2=mesh(new THREE.TorusGeometry(.255,.04,8,36),M.scarf,true,true);ring2.position.y=-.055;ring2.rotation.x=.12;ring2.scale.set(1.05,1,1.08);g.add(ring2);
-  const knot=mesh(new THREE.SphereGeometry(.075,12,10),M.scarf,true,true);knot.position.set(.17,.015,.19);knot.scale.set(1.1,.95,1);g.add(knot);
-  torsoGroup.add(g);return g;
+/* ---------------- red scarf: neckerchief wrap + two Verlet tails ---------------- */
+// The wrap lives in pelican space and is re-fitted to the neck curve every frame, so it
+// always hugs the neck base instead of sinking into the torso; the two tails are Verlet
+// chains that collide with the torso ellipsoid, the neck capsule and the head.
+const SCARF_N=22,SCARF_SEG=.070,SCARF_T=.46,SCARF_NECK_R=t=>lerp(.255,.135,Math.pow(t,.8));
+const scarfRig=(function(){
+  const g=new THREE.Group();pelican.add(g);
+  // ring sizes are derived from the neck radius at SCARF_T so the cloth hugs the tube
+  const r0=SCARF_NECK_R(SCARF_T);
+  // inner hole radius = neck radius + a hair, so the cloth wraps the neck without cutting into it
+  const ringA=mesh(new THREE.TorusGeometry(r0+.045,.044,14,44),M.scarf,true,true);ringA.scale.set(1,1,.82);g.add(ringA);
+  const ringB=mesh(new THREE.TorusGeometry(r0+.039,.036,10,44),M.scarf,true,true);ringB.position.z=-.030;ringB.rotation.x=.06;ringB.scale.set(1,1,.80);g.add(ringB);
+  const ringC=mesh(new THREE.TorusGeometry(r0+.035,.029,10,44),M.scarf,true,true);ringC.position.z=.029;ringC.rotation.x=-.05;ringC.scale.set(1,1,.78);g.add(ringC);
+  // three-lobe knot at the back-right of the wrap (local +x = right, +y = back along the tube frame)
+  const knot=new THREE.Group();knot.position.set(r0+.022,.148,0);g.add(knot);
+  const k0=mesh(new THREE.SphereGeometry(.066,14,12),M.scarf,true,true);k0.scale.set(1.10,.94,1.02);knot.add(k0);
+  const k1=mesh(new THREE.SphereGeometry(.046,12,10),M.scarf,true,true);k1.position.set(-.040,.030,.020);k1.scale.set(1.0,.74,.86);knot.add(k1);
+  const k2=mesh(new THREE.SphereGeometry(.040,12,10),M.scarf,true,true);k2.position.set(.036,-.028,.024);k2.rotation.z=.55;k2.scale.set(1.18,.60,.92);knot.add(k2);
+  return {g,knot};
 })();
-const SCARF_N=22,SCARF_SEG=.074;
 const scarfChains=[];
 function makeRibbonDyn(rows,cols,mat){
   const g=new THREE.BufferGeometry(),pos=new Float32Array(rows*cols*3),uv=new Float32Array(rows*cols*2),idx=[];
@@ -2569,20 +2580,25 @@ function makeRibbonDyn(rows,cols,mat){
   for(let i=0;i<rows-1;i++)for(let j=0;j<cols-1;j++){const a=i*cols+j,b=a+cols;idx.push(a,b,a+1,b,b+1,a+1);}
   g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(idx);
   const m=mesh(g,mat,true,true);
-  return {mesh:m,geometry:g,update(points,widths){
-    const side=V3(),dir=V3(),up=V3(0,1,0),n=V3();
+  // The ribbon frame is parallel-transported along the chain every update, so the cloth
+  // keeps a stable face (never spins or flips) whether it streams back or hangs down.
+  const side=V3(),dir=V3(),n=V3(),prevN=V3(),q=V3();
+  return {mesh:m,geometry:g,update(points,widths,phase=0){
+    prevN.set(0,1,0);
     for(let i=0;i<rows;i++){
       const p=points[i];dir.copy(points[Math.min(rows-1,i+1)]).sub(points[Math.max(0,i-1)]).normalize();
-      n.crossVectors(dir,up);if(n.lengthSq()<.01)n.set(1,0,0);else n.normalize();
-      side.crossVectors(n,dir).normalize();
-      const w=widths[i];
-      // add a gentle twist for cloth liveliness
-      const tw=Math.sin(i*.55+ride.time*6.2+(p.x*2))* .34*(i/rows);
+      n.copy(prevN).addScaledVector(dir,-prevN.dot(dir));
+      if(n.lengthSq()<1e-4){n.set(0,0,1).addScaledVector(dir,-dir.z);if(n.lengthSq()<1e-4)n.set(1,0,0);}
+      n.normalize();prevN.copy(n);
+      side.crossVectors(dir,n).normalize();
+      const w=widths[i],k=i/(rows-1);
+      // gentle travelling twist + soft cup: reads as loose cloth from every angle
+      const tw=Math.sin(i*.40-ride.time*4.6+phase)*.66*k+.20*k*Math.sin(phase*1.7);
+      const cs=Math.cos(tw),sn=Math.sin(tw);
       for(let j=0;j<cols;j++){
-        const u=(j/(cols-1)*2-1);
-        const cu=Math.cos(tw),su=Math.sin(tw);
-        const off=side.clone().multiplyScalar(u*w*.5*cu).addScaledVector(n,u*w*.38*su);
-        const q=p.clone().add(off);const k=(i*cols+j)*3;pos[k]=q.x;pos[k+1]=q.y;pos[k+2]=q.z;
+        const u=(j/(cols-1))*2-1,a=u*w*.5,cu=(1-u*u)*w*.10;
+        q.copy(p).addScaledVector(side,a*cs).addScaledVector(n,a*sn+cu);
+        const kk=(i*cols+j)*3;pos[kk]=q.x;pos[kk+1]=q.y;pos[kk+2]=q.z;
       }
     }
     g.attributes.position.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere();
@@ -2590,48 +2606,107 @@ function makeRibbonDyn(rows,cols,mat){
 }
 for(let c=0;c<2;c++){
   const pts=[],prev=[];
-  for(let i=0;i<SCARF_N;i++){pts.push(V3(.16,.0,.05+i*SCARF_SEG));prev.push(pts[i].clone());}
-  const widths=[];for(let i=0;i<SCARF_N;i++)widths.push(lerp(.10,.168,Math.min(1,i/7))*(1-.24*Math.max(0,(i-16)/6))*(c===0?1:.88)*smooth((i-.3)/3.6));
-  const ribbon=makeRibbonDyn(SCARF_N,3,M.scarf);riderRoot.add(ribbon.mesh);
-  scarfChains.push({pts,prev,widths,ribbon,phase:c*2.3+rand()*.8,rootOffset:c===0?V3(.17,.10,.29):V3(.25,.015,.31),length:1});
+  for(let i=0;i<SCARF_N;i++){pts.push(V3(.14,.0,.05+i*SCARF_SEG));prev.push(pts[i].clone());}
+  const widths=[];for(let i=0;i<SCARF_N;i++)widths.push(lerp(.095,.168,Math.min(1,i/6))*(1-.22*Math.max(0,(i-16)/6))*(c===0?1:.86)*smooth((i-.3)/3.2));
+  const ribbon=makeRibbonDyn(SCARF_N,5,M.scarf);riderRoot.add(ribbon.mesh);
+  scarfChains.push({pts,prev,widths,ribbon,phase:c*2.3+rand()*.8,bias:c===0?.55:-.15,rootLocal:c===0?V3(.026,-.012,.030):V3(-.022,-.018,-.028),init:false});
 }
 let scarfAcc=0;
-function updateScarf(dt,anchor){
-  // anchor is pelican-local; convert to riderRoot coords (pelican is at origin of riderRoot)
-  scarfAcc+=dt;
+// tail physics: drag toward the apparent wind (+z, scales with speed) + gravity, with
+// strong velocity damping, bending stiffness and body colliders — stable at any speed.
+const SCARF_G=8.6,SCARF_KD=.06,SCARF_BEND=.11,SCARF_SKIP=3,SCARF_LIFT=.62;
+const _scPts=[V3(),V3(),V3(),V3()];
+const _scCurve=new THREE.CatmullRomCurve3(_scPts,false,'catmullrom',.4);
+const _scNc=V3(),_scNt=V3(),_scQ=new THREE.Quaternion(),_scKnot=V3(),_scTmp=V3(),_scTmp2=V3(),_scRoot=V3();
+const _scTQ=new THREE.Quaternion(),_scIQ=new THREE.Quaternion(),_scNeckA=V3(),_scNeckB=V3(),_scHead=V3(),_scZ=V3(0,0,1);
+const _scSide=V3(),_scUp=V3(),_scMat=new THREE.Matrix4();
+function scarfCollide(p){
+  // torso: squashed ellipsoid in torso-local space (follows the body's lean and bob)
+  _scTmp.copy(p).sub(torsoGroup.position).applyQuaternion(_scIQ);
+  const uy=_scTmp.y/.70,lo=Math.max(0,-uy),hi=Math.max(0,uy);
+  const rx=.635*(1+.20*lo-.18*hi)+.035,ry=.70+.035,rz=.61*(1+.09*lo)-.035*lo+.050;
+  const ex=_scTmp.x/rx,ey=_scTmp.y/ry,ez=_scTmp.z/rz,d2=ex*ex+ey*ey+ez*ez;
+  if(d2<1){
+    const s=1/Math.sqrt(Math.max(d2,1e-6));
+    _scTmp.set(ex*rx*s,ey*ry*s,ez*rz*s).applyQuaternion(_scTQ).add(torsoGroup.position);
+    p.copy(_scTmp);
+  }
+  // neck capsule (same radius profile as the neck tube)
+  _scTmp.copy(_scNeckB).sub(_scNeckA);const L2=Math.max(_scTmp.lengthSq(),1e-6);
+  const nt=clamp(_scTmp2.copy(p).sub(_scNeckA).dot(_scTmp)/L2,0,1);
+  const nr=lerp(.255,.135,Math.pow(nt,.8))+.028;
+  _scTmp2.copy(_scNeckA).addScaledVector(_scTmp,nt);
+  _scTmp.copy(p).sub(_scTmp2);const nd=_scTmp.length();
+  if(nd<nr){if(nd<1e-5)_scTmp.set(0,0,1);else _scTmp.multiplyScalar(1/nd);p.copy(_scTmp2).addScaledVector(_scTmp,nr);}
+  // head + helmet
+  _scTmp.copy(p).sub(_scHead);const hd=_scTmp.length(),hr=.385;
+  if(hd<hr){if(hd<1e-5)_scTmp.set(0,0,1);else _scTmp.multiplyScalar(1/hd);p.copy(_scHead).addScaledVector(_scTmp,hr);}
+}
+function updateScarf(dt,p0,midA,midB,hb){
+  // fit the wrap + knot to the neck curve (pelican-local space)
+  _scPts[0].copy(p0);_scPts[1].copy(midA);_scPts[2].copy(midB);_scPts[3].copy(hb);
+  // exact same cross-section frame as the neck tube in makeDynamicTube:
+  // side = tangent x worldZ, up = side x tangent, so the torus plane is perpendicular to the neck
+  _scCurve.updateArcLengths();
+  _scCurve.getPointAt(SCARF_T,_scNc);_scCurve.getTangentAt(SCARF_T,_scNt).normalize();
+  _scSide.crossVectors(_scNt,_scZ);if(_scSide.lengthSq()<1e-4)_scSide.set(1,0,0);else _scSide.normalize();
+  _scUp.crossVectors(_scSide,_scNt).normalize();
+  _scMat.makeBasis(_scSide,_scUp,_scTmp.copy(_scNt).negate());
+  _scQ.setFromRotationMatrix(_scMat);
+  scarfRig.g.position.copy(_scNc);scarfRig.g.quaternion.copy(_scQ);
+  _scKnot.copy(scarfRig.knot.position).applyQuaternion(_scQ).add(_scNc);
+  _scNeckA.copy(p0);_scNeckB.copy(hb);_scHead.copy(headGroup.position);_scHead.y-=.01;
+  for(let ci=0;ci<2;ci++){
+    const ch=scarfChains[ci];if(ch.init)continue;ch.init=true;
+    _scRoot.copy(ch.rootLocal).applyQuaternion(_scQ).add(_scKnot);
+    for(let i=0;i<SCARF_N;i++){ch.pts[i].set(_scRoot.x-.05*ci*i/SCARF_N,_scRoot.y-.25*i*SCARF_SEG,_scRoot.z+.968*i*SCARF_SEG);ch.prev[i].copy(ch.pts[i]);}
+  }
+  scarfAcc=Math.min(scarfAcc+dt,.1);
   const step=1/90;let iter=0;
-  while(scarfAcc>step&&iter<4){scarfAcc-=step;iter++;
-    const t=ride.time;
+  while(scarfAcc>=step&&iter<6){
+    scarfAcc-=step;iter++;
+    _scTQ.copy(torsoGroup.quaternion);_scIQ.copy(_scTQ).invert();
+    const t=ride.time,spd=Math.max(0,ride.speed),h=step*step;
+    const wz0=1.40+spd*1.25,amp=.55+spd*.10,liftF=clamp((spd-3)/3,0,1);
     for(let ci=0;ci<2;ci++){
       const ch=scarfChains[ci];
-      const root=anchor.clone().add(ch.rootOffset);
-      const wind=7.5+ride.speed*.75;
+      _scRoot.copy(ch.rootLocal).applyQuaternion(_scQ).add(_scKnot);
+      const root=_scRoot;
       for(let i=1;i<SCARF_N;i++){
-        const p=ch.pts[i],pr=ch.prev[i];const vx=(p.x-pr.x),vy=(p.y-pr.y),vz=(p.z-pr.z);
+        const p=ch.pts[i],pr=ch.prev[i];
+        const vx=p.x-pr.x,vy=p.y-pr.y,vz=p.z-pr.z;
         pr.copy(p);
-        const k=i/(SCARF_N-1);
-        const fx=Math.sin(t*5.2+i*.75+ch.phase)*wind*.24*k+Math.sin(t*1.9+ci*1.7)*.85*k;
-        const fy=Math.sin(t*7.4+i*.9+ch.phase*1.7)*wind*.30*k - .62 + .42*Math.sin(k*Math.PI*.9);
-        const fz=wind*(.80+.42*k)+Math.cos(t*3.3+i*.5)*wind*.15*k;
-        p.x+=vx*.987+fx*step*step;p.y+=vy*.987+fy*step*step;p.z+=vz*.987+fz*step*step;
-        // gentle turbulence in x/z
-        p.x+=Math.sin(t*3.1+i*1.3+ci)*.0008*k;
+        const k=i/(SCARF_N-1),ak=amp*(.35+.65*k);
+        // coherent travelling-gust wind field (m/s): mostly the apparent headwind, plus a
+        // light outward fan and soft turbulence so the tails flutter without curling
+        const wx=ch.bias*(.4+spd*.55)*k+Math.sin(t*3.1-k*2.6+ch.phase)*ak*.85+Math.sin(t*1.3+ci*1.9)*ak*.45;
+        // at cruising speed a light lift keeps the tails flying just above the back so they
+        // read clearly from the chase/side cameras; below ~3 m/s they simply droop and drape
+        const wy=.35+spd*.16+SCARF_LIFT*liftF*spd*k+Math.sin(t*3.7-k*2.1+ch.phase*1.4)*ak*.9+Math.cos(t*2.2+ci*1.3)*ak*.35;
+        const wz=wz0*(1+.10*Math.sin(t*4.1-k*3.0+ch.phase));
+        p.x+=vx*(1-SCARF_KD)+wx*step*SCARF_KD;
+        p.y+=vy*(1-SCARF_KD)+wy*step*SCARF_KD-SCARF_G*h;
+        p.z+=vz*(1-SCARF_KD)+wz*step*SCARF_KD;
       }
       ch.pts[0].copy(root);ch.prev[0].copy(root);
       for(let it=0;it<5;it++){
         for(let i=1;i<SCARF_N;i++){
-          const a=ch.pts[i-1],b=ch.pts[i];let dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;const d=Math.sqrt(dx*dx+dy*dy+dz*dz)||.0001;
-          const diff=(d-SCARF_SEG)/d;
-          b.x-=dx*diff;b.y-=dy*diff;b.z-=dz*diff;
-          if(i===1){ // keep anchor fixed
-            b.x=a.x+dx/d*SCARF_SEG;b.y=a.y+dy/d*SCARF_SEG;b.z=a.z+dz/d*SCARF_SEG;
-          }
+          const a=ch.pts[i-1],b=ch.pts[i];const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;
+          const d=Math.sqrt(dx*dx+dy*dy+dz*dz)||.0001,s=SCARF_SEG/d;
+          b.x=a.x+dx*s;b.y=a.y+dy*s;b.z=a.z+dz*s;
         }
+        if(it<4)for(let i=1;i<SCARF_N-1;i++){
+          const a=ch.pts[i-1],b=ch.pts[i],c=ch.pts[i+1];
+          b.x+=(a.x+c.x)*.5*SCARF_BEND-b.x*SCARF_BEND;
+          b.y+=(a.y+c.y)*.5*SCARF_BEND-b.y*SCARF_BEND;
+          b.z+=(a.z+c.z)*.5*SCARF_BEND-b.z*SCARF_BEND;
+        }
+        for(let i=SCARF_SKIP;i<SCARF_N;i++)scarfCollide(ch.pts[i]);
+        ch.pts[0].copy(root);
       }
-      ch.pts[0].copy(root);
     }
   }
-  for(let ci=0;ci<2;ci++){const ch=scarfChains[ci];ch.ribbon.update(ch.pts,ch.widths);}
+  for(let ci=0;ci<2;ci++){const ch=scarfChains[ci];ch.ribbon.update(ch.pts,ch.widths,ch.phase);}
 }
 
 /* ---------------- pouch jelly update ---------------- */
@@ -2704,7 +2779,7 @@ const rig={
   headRotVelX:0,headRotVelY:0,headRotVelZ:0,
   belly:0,bellyVel:0,bump:0,bumpVel:0,lean:0,leanVel:0,
   blinkTimer:2.2,blinkPulse:0,angryTwitch:0,
-  pouchRipple:1,lastJaw:0,headBase:V3(),neckStart:V3(),scarfAnchor:V3(),
+  pouchRipple:1,lastJaw:0,headBase:V3(),neckStart:V3(),
   wingTargetR:V3(),wingTargetL:V3()
 };
 
@@ -2965,9 +3040,8 @@ function updateRig(dt){
   const midA=_v1.copy(_p0).lerp(_hb,.36);midA.z-=.165+rig.forward*.04;
   const midB=_v2.copy(_p0).lerp(_hb,.72);midB.z+=.055;midB.y+=.015;
   neck.update([_p0,midA,midB,_hb]);
-  // scarf anchor at the back/side of the neck base
-  rig.scarfAnchor.copy(_p0).add(_v1.set(.15,.12,.15).applyQuaternion(torsoQ));
-  updateScarf(dt,rig.scarfAnchor);
+  // scarf wrap + tails follow the same neck curve as the neck tube
+  updateScarf(dt,_p0,midA,midB,_hb);
   // pouch, face, tail
   updateFace(dt);updateTailPouch(dt);
   // wings and legs
@@ -4245,6 +4319,7 @@ function resetAll(){
   fishBodyGroup.position.set(0,0,0);fishBodyGroup.rotation.set(0,0,0);
   bellGroup.rotation.set(0,0,0);
   resetAnim();
+  scarfAcc=0;scarfChains.forEach(c=>c.init=false);
   rig.wingWR=0;rig.wingWL=0;rig.jaw=0;rig.slide=0;rig.tilt=0;rig.glassesPush=0;rig.cross=0;rig.eyeTarget=0;rig.eyeYaw=0;rig.eyePitch=0;
   rig.eyeWide=0;rig.brow=.78;rig.forward=0;rig.sitUp=0;rig.rollExtra=0;rig.bobExtra=0;rig.tongue=0;rig.blink=0;
   rig.belly=0;rig.bellyVel=0;rig.bump=0;rig.bumpVel=0;rig.lean=0;rig.leanVel=0;rig.lastJaw=0;

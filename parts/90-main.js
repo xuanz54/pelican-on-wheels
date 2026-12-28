@@ -319,6 +319,7 @@ function resetAll(){
   fishBodyGroup.position.set(0,0,0);fishBodyGroup.rotation.set(0,0,0);
   bellGroup.rotation.set(0,0,0);
   resetAnim();
+  scarfAcc=0;scarfChains.forEach(c=>c.init=false);
   rig.wingWR=0;rig.wingWL=0;rig.jaw=0;rig.slide=0;rig.tilt=0;rig.glassesPush=0;rig.cross=0;rig.eyeTarget=0;rig.eyeYaw=0;rig.eyePitch=0;
   rig.eyeWide=0;rig.brow=.78;rig.forward=0;rig.sitUp=0;rig.rollExtra=0;rig.bobExtra=0;rig.tongue=0;rig.blink=0;
   rig.belly=0;rig.bellyVel=0;rig.bump=0;rig.bumpVel=0;rig.lean=0;rig.leanVel=0;rig.lastJaw=0;
